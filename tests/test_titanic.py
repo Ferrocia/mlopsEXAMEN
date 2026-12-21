@@ -1,6 +1,9 @@
+import json
+
 import pandas as pd
 import pytest
 
+from titanic import accuracy, precision, recall
 from titanic.train import main, prepare_features, run_experiment
 
 
@@ -58,11 +61,12 @@ def test_experiment_compares_strategies_and_keeps_passenger_order(passengers):
     }
 
 
-def test_cli_writes_submission(passengers, tmp_path, capsys):
+def test_cli_writes_submission_and_metrics(passengers, tmp_path, capsys):
     train, test = passengers
     train_path = tmp_path / "train.csv"
     test_path = tmp_path / "test.csv"
     output_path = tmp_path / "submission.csv"
+    metrics_path = tmp_path / "reports" / "metrics.json"
     train.to_csv(train_path, index=False)
     test.to_csv(test_path, index=False)
 
@@ -74,6 +78,8 @@ def test_cli_writes_submission(passengers, tmp_path, capsys):
             str(test_path),
             "--output",
             str(output_path),
+            "--metrics",
+            str(metrics_path),
         ]
     )
 
@@ -81,4 +87,25 @@ def test_cli_writes_submission(passengers, tmp_path, capsys):
     assert submission.columns.tolist() == ["PassengerId", "Survived"]
     assert submission["PassengerId"].tolist() == test["PassengerId"].tolist()
     assert set(submission["Survived"]) <= {0, 1}
+    assert json.loads(metrics_path.read_text(encoding="utf-8")) == {
+        "accuracy": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "accuracy_by_strategy": {"overall": 1.0, "by_class": 1.0},
+    }
     assert "overall: accuracy=" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("metric", [accuracy, precision, recall])
+@pytest.mark.parametrize(
+    ("actual", "predicted", "message"),
+    [([], [], "empty"), ([0, 1], [1], "lengths differ")],
+)
+def test_metrics_reject_invalid_inputs(metric, actual, predicted, message):
+    with pytest.raises(ValueError, match=message):
+        metric(actual, predicted)
+
+
+def test_precision_and_recall_return_zero_when_undefined():
+    assert precision([1, 0], [0, 0]) == 0.0
+    assert recall([0, 0], [1, 0]) == 0.0

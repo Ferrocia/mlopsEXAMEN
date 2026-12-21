@@ -1,0 +1,10 @@
+services:
+  titanic:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: titanic-mlops:local
+    volumes:
+      - ./data:/app/data:ro
+      - ./artifacts:/app/artifacts
+      - ./reports:/app/reports

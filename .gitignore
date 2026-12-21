@@ -9,6 +9,8 @@ mlflow.db
 mlruns/ 
 artifacts/
 .idea/
+/.coverage
+/coverage.xml
 
 # MLflow local
 mlflow.log

@@ -53,6 +53,30 @@ To run the classifier directly, use `uv run titanic-mlops`. The CLI accepts
 `--train`, `--test` and `--output` for custom paths, `--C` for inverse
 regularization strength and `--metrics` for the JSON report path.
 
+## Docker
+
+First, materialize the DVC-tracked input files on the host:
+
+```powershell
+uv run dvc update data/train.csv.dvc data/test.csv.dvc
+```
+
+Then build and run the training container:
+
+```powershell
+docker compose up --build
+```
+
+The Compose service mounts `data/` read-only. Generated predictions are written to `artifacts/submission.csv`, and validation metrics are written to `reports/metrics.json` on the host.
+
+A successful training run exits with code zero; the service is not a long-running server.
+
+To verify the container CLI without running training:
+
+```powershell
+docker compose run --rm titanic titanic-mlops --help
+```
+
 ## Experiment Tracking
 
 The pipeline records both strategies' validation accuracies and the selected
@@ -97,7 +121,9 @@ Enable the pre-commit hooks once per clone. They check lint and formatting for s
 uv run --locked pre-commit install --allow-missing-config
 ```
 
-GitHub Actions runs lint and type checks on pushes to `main` and `dev` and on pull requests targeting those branches. If lint passes, CI runs the unit tests, then downloads the pinned CSVs, reproduces the DVC pipeline, and displays its status and metrics.
+GitHub Actions runs lint and type checks on pushes to `main` and `dev` and on pull requests targeting those branches. If lint passes, CI runs the unit tests, then downloads the pinned CSVs, reproduces the DVC pipeline, and displays its status and metrics. The Docker job then builds the training image and runs its CLI with `--help`.
+
+CI requires at least 90% line coverage for the `titanic` package. Download `coverage.xml` from the `coverage-report` artifact on the workflow run page.
 
 ## Structure
 
