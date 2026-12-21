@@ -9,3 +9,5 @@ mlflow.db
 mlruns/ 
 artifacts/
 .idea/
+/.coverage
+/coverage.xml
