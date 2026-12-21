@@ -121,7 +121,7 @@ Enable the pre-commit hooks once per clone. They check lint and formatting for s
 uv run --locked pre-commit install --allow-missing-config
 ```
 
-GitHub Actions runs lint and type checks on pushes to `main` and `dev` and on pull requests targeting those branches. If lint passes, CI runs the unit tests, then downloads the pinned CSVs, reproduces the DVC pipeline, and displays its status and metrics.
+GitHub Actions runs lint and type checks on pushes to `main` and `dev` and on pull requests targeting those branches. If lint passes, CI runs the unit tests, then downloads the pinned CSVs, reproduces the DVC pipeline, and displays its status and metrics. The Docker job then builds the training image and runs its CLI with `--help`.
 
 ## Structure
 
