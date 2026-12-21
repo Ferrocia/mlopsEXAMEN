@@ -21,6 +21,8 @@ Enable the pre-commit hooks once per clone. They check lint and formatting for s
 uv run --locked pre-commit install --allow-missing-config
 ```
 
+GitHub Actions runs lint and type checks on pushes to `main` and `dev` and on pull requests targeting those branches. If lint passes, CI runs the tests without downloading Kaggle data.
+
 ## Structure
 
 - `src/titanic/` — metrics, training and the command-line entry point.
