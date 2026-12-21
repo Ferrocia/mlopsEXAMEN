@@ -53,6 +53,30 @@ To run the classifier directly, use `uv run titanic-mlops`. The CLI accepts
 `--train`, `--test` and `--output` for custom paths, `--C` for inverse
 regularization strength and `--metrics` for the JSON report path.
 
+## Docker
+
+First, materialize the DVC-tracked input files on the host:
+
+```powershell
+uv run dvc update data/train.csv.dvc data/test.csv.dvc
+```
+
+Then build and run the training container:
+
+```powershell
+docker compose up --build
+```
+
+The Compose service mounts `data/` read-only. Generated predictions are written to `artifacts/submission.csv`, and validation metrics are written to `reports/metrics.json` on the host.
+
+A successful training run exits with code zero; the service is not a long-running server.
+
+To verify the container CLI without running training:
+
+```powershell
+docker compose run --rm titanic titanic-mlops --help
+```
+
 ## Experiment Tracking
 
 The pipeline records both strategies' validation accuracies and the selected
