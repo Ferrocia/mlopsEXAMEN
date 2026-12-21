@@ -5,6 +5,13 @@ from ticket class, sex, age and the number of relatives aboard (`SibSp`
 and `Parch`). It compares two ways to fill missing ages and generates
 predictions for the Kaggle test set.
 
+## Gitflow
+
+- `main` — версия для сдачи.
+- `dev` — общая рабочая ветка.
+- `feature/...` — ветка под задачу из `dev`, PR обратно в `dev`.
+- `release` — финальная проверка перед слиянием в `main`.
+
 ## Reproducibility
 
 Use Python 3.13 or later and run the commands from the repository root.
