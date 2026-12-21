@@ -1,22 +1,99 @@
 # Titanic MLOps
 
-Exam project for predicting Titanic passenger survival.
+The pipeline uses logistic regression to predict Titanic passenger survival
+from ticket class, sex, age and the number of relatives aboard (`SibSp`
+and `Parch`). It compares two ways to fill missing ages and generates
+predictions for the Kaggle test set.
 
-## Setup
+## Reproducibility
 
-Download the competition's `train.csv` and `test.csv` from [Kaggle](https://www.kaggle.com/competitions/titanic/data) and place them in `data/`.
+Use Python 3.13 or later and run the commands from the repository root.
+Install the project dependencies from `uv.lock`, then install DVC with
+the Celery version compatible with the locked `python-dateutil` release.
 
-```bash
+```powershell
 uv sync --locked
-uv run titanic-mlops
+uv pip install "dvc==3.67.1" "celery==5.6.3" "python-dateutil==4.0.0"
 ```
 
-The command trains logistic regression on the same split with two ways of filling missing ages. It prints validation accuracy for the overall median and the median by ticket class, then retrains with the better strategy and writes `artifacts/submission.csv`. Use `--train`, `--test`, and `--output` to override the paths.
+## Data Versioning
+
+The [Kaggle Titanic dataset](https://www.kaggle.com/competitions/titanic/data)
+contains 891 labeled training rows and 418 unlabeled test rows.
+The two `.dvc` files record the Git revision and checksums of a
+[public copy](https://github.com/dsindy/kaggle-titanic/tree/f481cc721046e89982cd8155083b517034225b6a/data).
+Git tracks these files and DVC caches the CSVs.
+
+On a fresh checkout, download the pinned inputs directly from GitHub.
+This command can replace local copies of the input files.
+
+```powershell
+uv run dvc update data/train.csv.dvc data/test.csv.dvc
+```
+
+## DVC Pipeline
+
+The `train` stage runs `python -m titanic` with `train.C` from `params.yaml`.
+It compares the overall median age with the median by ticket class on
+the same stratified validation split (20%, seed 42). Each strategy uses
+age statistics from the training partition. The higher validation accuracy
+wins, with ties going to the overall median.
+
+The pipeline then refits the classifier on all labeled rows and writes
+`artifacts/submission.csv`. DVC skips training when the inputs, code,
+parameters and outputs match `dvc.lock`.
+
+```powershell
+uv run dvc dag
+uv run dvc repro
+uv run dvc status
+```
+
+To run the classifier directly, use `uv run titanic-mlops`. The CLI accepts
+`--train`, `--test` and `--output` for custom paths, `--C` for inverse
+regularization strength and `--metrics` for the JSON report path.
+
+## Experiment Tracking
+
+The pipeline records both strategies' validation accuracies and the selected
+strategy's accuracy, precision and recall in `reports/metrics.json` before
+refitting. Git tracks this report alongside `params.yaml` and `dvc.lock`.
+
+```powershell
+uv run dvc metrics show
+uv run dvc exp show --csv --precision 8
+```
+
+## Regularization Experiments
+
+Smaller values of `C` increase regularization. Each run uses the same
+validation rows. The `--temp` option isolates each run and preserves
+the workspace configuration.
+
+```powershell
+uv run dvc exp run --temp -n baseline -S train.C=1.0
+uv run dvc exp run --temp -n strong -S train.C=0.01
+uv run dvc exp run --temp -n medium -S train.C=0.1
+uv run dvc exp run --temp -n weak -S train.C=10.0
+```
+
+Validation results on the pinned data (179 passengers)
+
+| Experiment | C | Age median | Accuracy | Precision | Recall |
+|---|---:|---|---:|---:|---:|
+| baseline | 1.0 | by class | 0.80447 | 0.78333 | 0.68116 |
+| strong | 0.01 | by class | 0.79330 | 0.79630 | 0.62319 |
+| medium | 0.1 | overall | 0.79888 | 0.78947 | 0.65217 |
+| weak | 10.0 | by class | 0.81006 | 0.79661 | 0.68116 |
+
+The classifier correctly predicted 145 outcomes at `C=10.0` and 144 at
+the default `C=1.0`. Both runs achieved the same recall.
 
 ## Structure
 
 - `src/titanic/` — metrics, training and the command-line entry point.
 - `data/` — input CSV files.
 - `artifacts/` — generated predictions.
+- `reports/` — validation metrics.
 
 Experiment based on [Titanic: Strategies to Handle Missing Values](https://www.kaggle.com/code/meahadihasan/titanic-strategies-to-handle-missing-values).

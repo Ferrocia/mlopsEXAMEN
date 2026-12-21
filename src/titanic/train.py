@@ -1,4 +1,5 @@
 import argparse
+import json
 from pathlib import Path
 from typing import Literal
 
@@ -8,7 +9,7 @@ from sklearn.model_selection import train_test_split
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from titanic import accuracy
+from titanic import accuracy, precision, recall
 
 Strategy = Literal["overall", "by_class"]
 STRATEGIES: tuple[Strategy, ...] = ("overall", "by_class")
@@ -30,22 +31,42 @@ def prepare_features(
 
 
 def run_experiment(
-    train: pd.DataFrame, test: pd.DataFrame
+    train: pd.DataFrame,
+    test: pd.DataFrame,
+    *,
+    C: float = 1.0,
+    metrics_path: Path | None = None,
 ) -> tuple[dict[Strategy, float], Strategy, pd.DataFrame]:
     """Compare two strategies on one split, then retrain on all training rows."""
     training, validation = train_test_split(
         train, test_size=0.2, random_state=42, stratify=train["Survived"]
     )
-    model = make_pipeline(StandardScaler(), LogisticRegression())
+    model = make_pipeline(StandardScaler(), LogisticRegression(C=C))
     scores: dict[Strategy, float] = {}
+    actual = validation["Survived"].tolist()
+    validation_predictions: dict[Strategy, list[int]] = {}
     for strategy in STRATEGIES:
         model.fit(prepare_features(training, training, strategy), training["Survived"])
-        predictions = model.predict(prepare_features(validation, training, strategy))
-        scores[strategy] = accuracy(
-            validation["Survived"].tolist(), predictions.tolist()
-        )
+        features = prepare_features(validation, training, strategy)
+        validation_predictions[strategy] = model.predict(features).tolist()
+        scores[strategy] = accuracy(actual, validation_predictions[strategy])
 
     best_strategy = max(STRATEGIES, key=scores.__getitem__)
+    if metrics_path is not None:
+        predicted = validation_predictions[best_strategy]
+        metrics = {
+            "accuracy": scores[best_strategy],
+            "precision": precision(actual, predicted),
+            "recall": recall(actual, predicted),
+            "accuracy_by_strategy": scores,
+        }
+        metrics_path.parent.mkdir(parents=True, exist_ok=True)
+        metrics_path.write_text(
+            json.dumps(metrics, indent=2, allow_nan=False) + "\n",
+            encoding="utf-8",
+            newline="\n",
+        )
+
     model.fit(prepare_features(train, train, best_strategy), train["Survived"])
     submission = test[["PassengerId"]].copy()
     submission["Survived"] = model.predict(prepare_features(test, train, best_strategy))
@@ -57,13 +78,18 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--train", type=Path, default=Path("data/train.csv"))
     parser.add_argument("--test", type=Path, default=Path("data/test.csv"))
     parser.add_argument("--output", type=Path, default=Path("artifacts/submission.csv"))
+    parser.add_argument("--C", type=float, default=1.0, help="Inverse regularization")
+    parser.add_argument("--metrics", type=Path, help="Write validation metrics as JSON")
     args = parser.parse_args(argv)
 
     scores, best_strategy, submission = run_experiment(
-        pd.read_csv(args.train), pd.read_csv(args.test)
+        pd.read_csv(args.train),
+        pd.read_csv(args.test),
+        C=args.C,
+        metrics_path=args.metrics,
     )
     for strategy, score in scores.items():
         print(f"{strategy}: accuracy={score:.4f}")
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    submission.to_csv(args.output, index=False)
+    submission.to_csv(args.output, index=False, lineterminator="\n")
     print(f"Selected: {best_strategy}. Predictions: {args.output}")
