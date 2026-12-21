@@ -1,0 +1,20 @@
+stages:
+  train:
+    cmd: >-
+      uv run --locked python -m titanic
+      --C ${train.C} --metrics reports/metrics.json
+    deps:
+      - src/titanic/__main__.py
+      - src/titanic/train.py
+      - src/titanic/__init__.py
+      - pyproject.toml
+      - uv.lock
+      - data/train.csv
+      - data/test.csv
+    params:
+      - train.C
+    outs:
+      - artifacts/submission.csv
+    metrics:
+      - reports/metrics.json:
+          cache: false
