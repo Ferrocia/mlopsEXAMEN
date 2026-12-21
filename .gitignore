@@ -1,0 +1,19 @@
+.venv/ 
+__pycache__/ 
+*.pyc 
+.pytest_cache/ 
+.ruff_cache/ 
+.hypothesis/ 
+data/*.csv 
+mlflow.db 
+mlruns/ 
+artifacts/
+.idea/
+/.coverage
+/coverage.xml
+
+# MLflow local
+mlflow.log
+mlflow_err.log
+.mlflow.pid
+mlartifacts/

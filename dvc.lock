@@ -1,0 +1,46 @@
+schema: '2.0'
+stages:
+  train:
+    cmd: uv run --locked python -m titanic --C 1.0 --metrics
+      reports/metrics.json
+    deps:
+    - path: data/test.csv
+      hash: md5
+      md5: 7533b82eae4b582610cbd68aa636b017
+      size: 28629
+    - path: data/train.csv
+      hash: md5
+      md5: 2309cc5f04782ed9bb6016d9f4e381cf
+      size: 61194
+    - path: pyproject.toml
+      hash: md5
+      md5: 17dff4c3ce87309f124d0ed8a3d076ae
+      size: 622
+    - path: src/titanic/__init__.py
+      hash: md5
+      md5: 7d4326fb339b2d3b3d657e2f4e477c97
+      size: 1484
+    - path: src/titanic/__main__.py
+      hash: md5
+      md5: 58d38d393dd68087a72e41e3fad223b5
+      size: 70
+    - path: src/titanic/train.py
+      hash: md5
+      md5: be6a32cda7d7f34b4660022947401253
+      size: 3968
+    - path: uv.lock
+      hash: md5
+      md5: 932d0221fc743bd8a83a6f9cff283070
+      size: 78572
+    params:
+      params.yaml:
+        train.C: 1.0
+    outs:
+    - path: artifacts/submission.csv
+      hash: md5
+      md5: 4892def7b71cf91fd1f764c429e05209
+      size: 2839
+    - path: reports/metrics.json
+      hash: md5
+      md5: ebec3c9dc8e9864251e37ab28eb364a1
+      size: 207
