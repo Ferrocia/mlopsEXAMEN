@@ -1,5 +1,6 @@
 import argparse
 import json
+import os
 from pathlib import Path
 from typing import Literal
 
@@ -30,12 +31,55 @@ def prepare_features(
     return features
 
 
+def _get_dvc_data_md5(path: str = "data/train.csv.dvc") -> str | None:
+    pointer = Path(path)
+    if not pointer.exists():
+        return None
+    import yaml
+
+    data = yaml.safe_load(pointer.read_text(encoding="utf-8"))
+    outs = data.get("outs", [])
+    if not outs:
+        return None
+    return outs[0].get("md5")
+
+
+def _log_strategy_run(
+    model,
+    *,
+    C: float,
+    strategy: Strategy,
+    score: float,
+    features: pd.DataFrame,
+    actual: list[int],
+    predictions: list[int],
+) -> None:
+    from titanic.tracking import log_titanic_run
+
+    tags = {"dataset": "titanic", "strategy": strategy}
+    md5 = _get_dvc_data_md5()
+    if md5:
+        tags["dvc_data_md5"] = md5
+
+    log_titanic_run(
+        model=model,
+        params={"C": C, "strategy": strategy},
+        metrics={"accuracy": score},
+        X_test=features,
+        y_test=pd.Series(actual, name="Survived"),
+        predictions=predictions,
+        run_name=f"C={C}-{strategy}",
+        tags=tags,
+    )
+
+
 def run_experiment(
     train: pd.DataFrame,
     test: pd.DataFrame,
     *,
     C: float = 1.0,
     metrics_path: Path | None = None,
+    mlflow_enabled: bool = False,
 ) -> tuple[dict[Strategy, float], Strategy, pd.DataFrame]:
     """Compare two strategies on one split, then retrain on all training rows."""
     training, validation = train_test_split(
@@ -50,6 +94,20 @@ def run_experiment(
         features = prepare_features(validation, training, strategy)
         validation_predictions[strategy] = model.predict(features).tolist()
         scores[strategy] = accuracy(actual, validation_predictions[strategy])
+
+        if mlflow_enabled:
+            try:
+                _log_strategy_run(
+                    model,
+                    C=C,
+                    strategy=strategy,
+                    score=scores[strategy],
+                    features=features,
+                    actual=actual,
+                    predictions=validation_predictions[strategy],
+                )
+            except Exception as exc:
+                print(f"MLflow logging failed for strategy={strategy}: {exc}")
 
     best_strategy = max(STRATEGIES, key=scores.__getitem__)
     if metrics_path is not None:
@@ -80,13 +138,29 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--output", type=Path, default=Path("artifacts/submission.csv"))
     parser.add_argument("--C", type=float, default=1.0, help="Inverse regularization")
     parser.add_argument("--metrics", type=Path, help="Write validation metrics as JSON")
+    parser.add_argument(
+        "--mlflow",
+        action="store_true",
+        help="Log runs to MLflow; also enabled when MLFLOW_TRACKING_URI is set",
+    )
     args = parser.parse_args(argv)
+
+    mlflow_enabled = args.mlflow or bool(os.getenv("MLFLOW_TRACKING_URI"))
+    if mlflow_enabled:
+        try:
+            from titanic.tracking import configure_mlflow
+
+            configure_mlflow()
+        except Exception as exc:
+            print(f"MLflow unavailable, continuing without tracking: {exc}")
+            mlflow_enabled = False
 
     scores, best_strategy, submission = run_experiment(
         pd.read_csv(args.train),
         pd.read_csv(args.test),
         C=args.C,
         metrics_path=args.metrics,
+        mlflow_enabled=mlflow_enabled,
     )
     for strategy, score in scores.items():
         print(f"{strategy}: accuracy={score:.4f}")
