@@ -1,15 +1,22 @@
-# Titanic MLOps 
- 
-Exam project: Titanic survival prediction (binary classification). 
- 
-## Setup 
- 
-``` 
-uv sync 
-uv run titanic-mlops 
-``` 
- 
-## Structure 
- 
-- `src/titanic/` - code (metrics: accuracy, precision, recall) 
-- `data/` - Titanic CSV (under DVC)
+# Titanic MLOps
+
+Exam project for predicting Titanic passenger survival.
+
+## Setup
+
+Download the competition's `train.csv` and `test.csv` from [Kaggle](https://www.kaggle.com/competitions/titanic/data) and place them in `data/`.
+
+```bash
+uv sync --locked
+uv run titanic-mlops
+```
+
+The command trains logistic regression on the same split with two ways of filling missing ages. It prints validation accuracy for the overall median and the median by ticket class, then retrains with the better strategy and writes `artifacts/submission.csv`. Use `--train`, `--test`, and `--output` to override the paths.
+
+## Structure
+
+- `src/titanic/` — metrics, training and the command-line entry point.
+- `data/` — input CSV files.
+- `artifacts/` — generated predictions.
+
+Experiment based on [Titanic: Strategies to Handle Missing Values](https://www.kaggle.com/code/meahadihasan/titanic-strategies-to-handle-missing-values).

@@ -8,3 +8,4 @@ data/*.csv
 mlflow.db 
 mlruns/ 
 artifacts/
+.idea/

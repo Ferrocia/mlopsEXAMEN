@@ -11,7 +11,7 @@ dependencies = [
 ]
 
 [project.scripts]
-titanic-mlops = "titanic:main"
+titanic-mlops = "titanic.train:main"
 
 [build-system]
 requires = ["uv_build>=0.13.3,<0.14.0"]
