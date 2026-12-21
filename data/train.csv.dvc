@@ -1,0 +1,13 @@
+md5: 2b0bbf30d98560addbbc1ef34f263e19
+frozen: true
+deps:
+- checksum: '"5ed5c99e40dfdceb7321463af14ffdae43282463913af54e6254e5989ea11f4c"'
+  size: 61194
+  hash: md5
+  path:
+    https://raw.githubusercontent.com/dsindy/kaggle-titanic/f481cc721046e89982cd8155083b517034225b6a/data/train.csv
+outs:
+- md5: 2309cc5f04782ed9bb6016d9f4e381cf
+  size: 61194
+  hash: md5
+  path: train.csv

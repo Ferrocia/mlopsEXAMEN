@@ -1,0 +1,5 @@
+# Keep the bytes hashed by DVC identical on Windows and Linux.
+src/titanic/*.py text eol=lf
+pyproject.toml text eol=lf
+uv.lock text eol=lf
+reports/metrics.json text eol=lf
