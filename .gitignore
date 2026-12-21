@@ -11,3 +11,9 @@ artifacts/
 .idea/
 /.coverage
 /coverage.xml
+
+# MLflow local
+mlflow.log
+mlflow_err.log
+.mlflow.pid
+mlartifacts/

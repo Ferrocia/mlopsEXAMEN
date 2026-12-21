@@ -1,9 +1,10 @@
 import json
+from unittest.mock import Mock
 
 import pandas as pd
 import pytest
 
-from titanic import accuracy, precision, recall
+from titanic import accuracy, precision, recall, tracking
 from titanic.train import main, prepare_features, run_experiment
 
 
@@ -94,6 +95,43 @@ def test_cli_writes_submission_and_metrics(passengers, tmp_path, capsys):
         "accuracy_by_strategy": {"overall": 1.0, "by_class": 1.0},
     }
     assert "overall: accuracy=" in capsys.readouterr().out
+
+
+def test_cli_with_mlflow_logs_both_strategies(passengers, tmp_path, monkeypatch):
+    train, test = passengers
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    train.to_csv(data_dir / "train.csv", index=False)
+    test.to_csv(data_dir / "test.csv", index=False)
+    data_md5 = "0123456789abcdef0123456789abcdef"
+    (data_dir / "train.csv.dvc").write_text(
+        f"outs:\n- md5: {data_md5}\n", encoding="utf-8"
+    )
+
+    configure = Mock()
+    log_run = Mock()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("MLFLOW_TRACKING_URI", raising=False)
+    monkeypatch.setattr(tracking, "configure_mlflow", configure)
+    monkeypatch.setattr(tracking, "log_titanic_run", log_run)
+
+    main(["--mlflow"])
+
+    configure.assert_called_once_with()
+    assert [call.kwargs["params"] for call in log_run.call_args_list] == [
+        {"C": 1.0, "strategy": "overall"},
+        {"C": 1.0, "strategy": "by_class"},
+    ]
+    assert [call.kwargs["metrics"] for call in log_run.call_args_list] == [
+        {"accuracy": 1.0},
+        {"accuracy": 1.0},
+    ]
+    assert all(
+        call.kwargs["tags"]["dvc_data_md5"] == data_md5
+        for call in log_run.call_args_list
+    )
+    submission = pd.read_csv(tmp_path / "artifacts" / "submission.csv")
+    assert submission["PassengerId"].tolist() == test["PassengerId"].tolist()
 
 
 @pytest.mark.parametrize("metric", [accuracy, precision, recall])
