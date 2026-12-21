@@ -3,6 +3,7 @@ import pytest
 
 from titanic.train import main, prepare_features, run_experiment
 
+
 @pytest.fixture
 def passengers():
     train = pd.DataFrame(
@@ -19,6 +20,7 @@ def passengers():
     test = train.iloc[:3].drop(columns="Survived").copy()
     test["PassengerId"] = [105, 101, 109]
     return train, test
+
 
 @pytest.mark.parametrize(
     ("strategy", "expected"),
@@ -42,6 +44,7 @@ def test_prepare_features_uses_training_ages(strategy, expected):
     assert prepared["Sex"].tolist() == [1, 0, 1]
     assert data["Age"].isna().sum() == 2
 
+
 def test_experiment_compares_strategies_and_keeps_passenger_order(passengers):
     train, test = passengers
 
@@ -53,6 +56,7 @@ def test_experiment_compares_strategies_and_keeps_passenger_order(passengers):
         "PassengerId": [105, 101, 109],
         "Survived": [1, 0, 1],
     }
+
 
 def test_cli_writes_submission(passengers, tmp_path, capsys):
     train, test = passengers
