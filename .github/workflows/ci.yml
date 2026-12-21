@@ -49,3 +49,15 @@ jobs:
           uv run --locked dvc repro
           uv run --locked dvc status
           uv run --locked dvc metrics show
+
+  docker:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and check the container
+        run: |
+          docker compose build titanic
+          docker compose run --rm --no-deps titanic titanic-mlops --help
