@@ -41,3 +41,11 @@ jobs:
         run: uv sync --locked
       - name: Run tests
         run: uv run --locked pytest -q
+      - name: Install DVC dependencies
+        run: uv pip install "dvc==3.67.1" "celery==5.6.3" "python-dateutil==4.0.0"
+      - name: Validate DVC pipeline
+        run: |
+          uv run --locked dvc update data/train.csv.dvc data/test.csv.dvc
+          uv run --locked dvc repro
+          uv run --locked dvc status
+          uv run --locked dvc metrics show
